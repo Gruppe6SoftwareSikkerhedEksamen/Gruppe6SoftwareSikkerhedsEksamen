@@ -1,0 +1,107 @@
+name: .NET CICD
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_VERSION: '10.0.x'
+
+jobs:
+  build:
+    name: Byg løsningen
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+      - name: Byg løsningen
+        run: dotnet build --configuration Release
+
+  unit-tests:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+          dotnet-runtime: '8.0.x'
+      - name: Kør MSTest
+        run: dotnet test WebGoat.NET.Tests/WebGoat.NET.Tests.csproj --configuration Release
+
+  nuget-scan:
+    name: NuGet-scanning
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+      - name: Tjek direkte og indirekte afhængigheder
+        run: dotnet restore -p:NuGetAudit=true -p:NuGetAuditMode=all
+
+  codeql:
+    name: CodeQL (C#)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+      - name: Initialisér CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: csharp
+          build-mode: manual
+      - name: Byg til CodeQL-analyse
+        run: dotnet build --configuration Release --disable-build-servers
+      - name: Analysér og upload resultater
+        uses: github/codeql-action/analyze@v4
+
+  docker:
+    name: Byg Docker-image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Kontrollér at Dockerfile kan bygges
+        run: docker build --file Dockerfile --tag webgoat-ci .
+
+  publish:
+    name: Udgiv Docker-image til GHCR
+    needs: [build, unit-tests, nuget-scan, codeql, docker]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v6
+      - name: Log ind på GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+      - name: Byg og udgiv image
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          docker build --file Dockerfile \
+            --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+            --tag "$image:sha-${GITHUB_SHA:0:7}" \
+            --tag "$image:edge" \
+            --tag "$image:latest" \
+            .
+          docker push "$image:sha-${GITHUB_SHA:0:7}"
+          docker push "$image:edge"
+          docker push "$image:latest"
