@@ -87,18 +87,24 @@ jobs:
               return str(value).replace("|", r"\|").replace("\n", " ")
 
           print("## CodeQL-fund (C#)")
+          server = os.environ["GITHUB_SERVER_URL"]
+          repo = os.environ["GITHUB_REPOSITORY"]
+          print(f"\n[Åbn Code scanning]({server}/{repo}/security/code-scanning)\n")
           reports = sorted(Path(os.environ["SARIF_DIR"]).rglob("*.sarif"))
 
           if not reports:
               print("Ingen SARIF-rapport blev genereret. Se loggen fra CodeQL-analysen.")
-              raise SystemExit(0)
+              raise SystemExit(1)
 
           rows = []
           for report in reports:
               for scan in json.loads(report.read_text(encoding="utf-8")).get("runs", []):
+                  tool = scan["tool"]
+                  components = [tool["driver"], *tool.get("extensions", [])]
                   rules = {
                       rule["id"]: rule
-                      for rule in scan["tool"]["driver"].get("rules", [])
+                      for component in components
+                      for rule in component.get("rules", [])
                   }
                   for result in scan.get("results", []):
                       rule_id = result.get("ruleId", "")
@@ -120,7 +126,7 @@ jobs:
                       file = place.get("artifactLocation", {}).get("uri", "")
                       line = place.get("region", {}).get("startLine")
                       location = f"{file}:{line}" if file and line else file or "—"
-                      title = rule.get("shortDescription", {}).get("text", rule_id)
+                      title = rule.get("shortDescription", {}).get("text") or rule_id
                       rows.append((severity, title, location))
 
           print(f"**{len(rows)} fund i denne kørsel.**")
@@ -129,6 +135,10 @@ jobs:
               print("| --- | --- | --- |")
               for row in rows:
                   print("| " + " | ".join(map(cell, row)) + " |")
+          blocking = sum(severity in {"High", "Critical"} for severity, _, _ in rows)
+          if blocking:
+              print(f"\n**CodeQL-jobbet fejler på {blocking} High/Critical-fund.**")
+              raise SystemExit(1)
           PY
 
   docker:
