@@ -68,7 +68,68 @@ jobs:
       - name: Byg til CodeQL-analyse
         run: dotnet build --configuration Release --disable-build-servers
       - name: Analysér og upload resultater
+        id: codeql-analyze
         uses: github/codeql-action/analyze@v4
+        with:
+          output: ${{ runner.temp }}/codeql-results
+
+      - name: Vis CodeQL-fund i Actions
+        if: ${{ !cancelled() }}
+        env:
+          SARIF_DIR: ${{ runner.temp }}/codeql-results
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          import os
+          from pathlib import Path
+
+          def cell(value):
+              return str(value).replace("|", r"\|").replace("\n", " ")
+
+          print("## CodeQL-fund (C#)")
+          reports = sorted(Path(os.environ["SARIF_DIR"]).rglob("*.sarif"))
+
+          if not reports:
+              print("Ingen SARIF-rapport blev genereret. Se loggen fra CodeQL-analysen.")
+              raise SystemExit(0)
+
+          rows = []
+          for report in reports:
+              for scan in json.loads(report.read_text(encoding="utf-8")).get("runs", []):
+                  rules = {
+                      rule["id"]: rule
+                      for rule in scan["tool"]["driver"].get("rules", [])
+                  }
+                  for result in scan.get("results", []):
+                      rule_id = result.get("ruleId", "")
+                      rule = rules.get(rule_id, {})
+                      score = rule.get("properties", {}).get("security-severity")
+
+                      if score is not None:
+                          score = float(score)
+                          severity = (
+                              "Critical" if score >= 9 else
+                              "High" if score >= 7 else
+                              "Medium" if score >= 4 else "Low"
+                          )
+                      else:
+                          severity = result.get("level", "Ukendt")
+
+                      locations = result.get("locations", [])
+                      place = locations[0].get("physicalLocation", {}) if locations else {}
+                      file = place.get("artifactLocation", {}).get("uri", "")
+                      line = place.get("region", {}).get("startLine")
+                      location = f"{file}:{line}" if file and line else file or "—"
+                      title = rule.get("shortDescription", {}).get("text", rule_id)
+                      rows.append((severity, title, location))
+
+          print(f"**{len(rows)} fund i denne kørsel.**")
+          if rows:
+              print("\n| Alvorlighed | Fund | Placering |")
+              print("| --- | --- | --- |")
+              for row in rows:
+                  print("| " + " | ".join(map(cell, row)) + " |")
+          PY
 
   docker:
     name: Byg Docker-image
