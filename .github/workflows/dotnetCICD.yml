@@ -68,7 +68,171 @@ jobs:
       - name: Byg til CodeQL-analyse
         run: dotnet build --configuration Release --disable-build-servers
       - name: Analysér og upload resultater
+        id: codeql-analyze
         uses: github/codeql-action/analyze@v4
+        with:
+          output: ${{ runner.temp }}/codeql-results
+
+      - name: Vis CodeQL-fund i Actions
+        if: ${{ !cancelled() }}
+        env:
+          SARIF_DIR: ${{ runner.temp }}/codeql-results
+        run: |
+          set -o pipefail
+      
+          python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json
+          import os
+          from pathlib import Path
+          from collections import Counter
+      
+          def cell(value):
+              return str(value).replace("|", r"\|").replace("\n", " ")
+      
+          print("## CodeQL-fund (C#)")
+      
+          server = os.environ["GITHUB_SERVER_URL"]
+          repo = os.environ["GITHUB_REPOSITORY"]
+      
+          print(f"\n[Åbn Code scanning]({server}/{repo}/security/code-scanning)\n")
+      
+          reports = sorted(
+              Path(os.environ["SARIF_DIR"]).rglob("*.sarif")
+          )
+      
+          if not reports:
+              print("**FEJL: Ingen SARIF-rapport blev genereret.**")
+              raise SystemExit(1)
+      
+          rows = []
+          scans = 0
+      
+          for report in reports:
+              data = json.loads(report.read_text(encoding="utf-8"))
+      
+              for scan in data.get("runs", []):
+                  scans += 1
+      
+                  tool = scan["tool"]
+                  components = [
+                      tool["driver"],
+                      *tool.get("extensions", [])
+                  ]
+      
+                  rules = {
+                      rule["id"]: rule
+                      for component in components
+                      for rule in component.get("rules", [])
+                  }
+      
+                  for result in scan.get("results", []):
+                      rule_id = result.get("ruleId", "")
+                      rule = rules.get(rule_id, {})
+      
+                      score = rule.get("properties", {}).get(
+                          "security-severity"
+                      )
+      
+                      if score is not None:
+                          score = float(score)
+      
+                          severity = (
+                              "Critical" if score >= 9 else
+                              "High" if score >= 7 else
+                              "Medium" if score >= 4 else
+                              "Low"
+                          )
+                      else:
+                          severity = result.get("level", "Ukendt")
+      
+                      locations = result.get("locations", [])
+      
+                      place = (
+                          locations[0].get("physicalLocation", {})
+                          if locations else {}
+                      )
+      
+                      file = place.get("artifactLocation", {}).get("uri", "")
+                      line = place.get("region", {}).get("startLine")
+      
+                      location = (
+                          f"{file}:{line}"
+                          if file and line else file or "—"
+                      )
+      
+                      title = (
+                          rule.get("shortDescription", {}).get("text")
+                          or rule_id
+                      )
+      
+                      rows.append((severity, title, location))
+      
+          if scans == 0:
+              print("**FEJL: SARIF-rapporten indeholder ingen analyser.**")
+              raise SystemExit(1)
+      
+          # Sortér efter alvorlighed
+          severity_order = {
+              "Critical": 0,
+              "High": 1,
+              "Medium": 2,
+              "Low": 3
+          }
+      
+          rows.sort(
+              key=lambda row: severity_order.get(row[0], 4)
+          )
+      
+          # Optæl fund
+          counts = Counter(
+              severity for severity, _, _ in rows
+          )
+      
+          print("### Oversigt over fund\n")
+      
+          print("| Alvorlighed | Antal |")
+          print("| --- | ---: |")
+      
+          for severity in ["Critical", "High", "Medium", "Low"]:
+              print(f"| {severity} | {counts[severity]} |")
+      
+          other = sum(
+              count for severity, count in counts.items()
+              if severity not in severity_order
+          )
+      
+          print(f"| Øvrige fund | {other} |")
+          print(f"| **Total** | **{len(rows)}** |")
+      
+          # Vis detaljerede fund
+          if rows:
+              print("\n### Identificerede fund\n")
+              print("| Alvorlighed | Fund | Placering |")
+              print("| --- | --- | --- |")
+      
+              for row in rows:
+                  print("| " + " | ".join(map(cell, row)) + " |")
+      
+          # Security Quality Gate
+          blocking = counts["High"] + counts["Critical"]
+      
+          print("\n### Security Quality Gate\n")
+      
+          if blocking:
+              print("**STATUS: FAILED**")
+              print(f"\nCritical: {counts['Critical']}")
+              print(f"\nHigh: {counts['High']}")
+              print(f"\nCodeQL-jobbet fejler på {blocking} High/Critical-fund.")
+              print("\nSikkerhedskravene er ikke opfyldt.")
+      
+              raise SystemExit(1)
+      
+          print("**STATUS: PASSED**")
+          print("\nIngen High/Critical-fund identificeret.")
+          print("\nDen konfigurerede sikkerhedsgrænse er overholdt.")
+      
+          raise SystemExit(0)
+          PY
 
   docker:
     name: Byg Docker-image
