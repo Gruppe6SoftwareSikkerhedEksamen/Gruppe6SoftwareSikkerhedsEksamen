@@ -77,6 +77,7 @@ namespace WebGoatCore.Controllers
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public IActionResult Checkout(CheckoutViewModel model)
         {
             model.Cart = HttpContext.Session.Get<Cart>("Cart")!;
