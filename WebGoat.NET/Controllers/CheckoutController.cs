@@ -77,6 +77,8 @@ namespace WebGoatCore.Controllers
         }
 
         [HttpPost]
+        [RequestSizeLimit(8192)]
+        [RequestFormLimits(ValueLengthLimit = 1024, ValueCountLimit = 32)]
         [ValidateAntiForgeryToken]
         public IActionResult Checkout(CheckoutViewModel model)
         {
