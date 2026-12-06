@@ -1,18 +1,20 @@
-﻿using WebGoatCore.Models;
-using WebGoatCore.Data;
+﻿using System;
+using System.IO;
+using System.Linq;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using System;
-using System.IO;
-using WebGoatCore.ViewModels;
-using System.Linq;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
+using WebGoatCore.Data;
 using WebGoatCore.Exceptions;
+using WebGoatCore.Models;
+using WebGoatCore.ViewModels;
 
 namespace WebGoatCore.Controllers
 {
+    [Authorize]
     public class CheckoutController : Controller
     {
         private readonly UserManager<IdentityUser> _userManager;
@@ -75,6 +77,7 @@ namespace WebGoatCore.Controllers
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public IActionResult Checkout(CheckoutViewModel model)
         {
             model.Cart = HttpContext.Session.Get<Cart>("Cart")!;
@@ -160,27 +163,34 @@ namespace WebGoatCore.Controllers
 
         public IActionResult Receipt(int? id)
         {
-            var orderId = HttpContext.Session.GetInt32("OrderId");
-            if (id != null)
+            var customer = GetCustomerOrAddError();
+
+            if (customer == null)
             {
-                orderId = id;
+                return Forbid();
             }
+
+            var orderId = id ?? HttpContext.Session.GetInt32("OrderId");
 
             if (orderId == null)
             {
-                ModelState.AddModelError(string.Empty, "No order specified. Please try again.");
-                return View();
+                return NotFound();
             }
 
             Order order;
+
             try
             {
                 order = _orderRepository.GetOrderById(orderId.Value);
             }
             catch (InvalidOperationException)
             {
-                ModelState.AddModelError(string.Empty, string.Format("Order {0} was not found.", orderId));
-                return View();
+                return NotFound();
+            }
+
+            if (order.CustomerId != customer.CustomerId)
+            {
+                return NotFound();
             }
 
             return View(order);
