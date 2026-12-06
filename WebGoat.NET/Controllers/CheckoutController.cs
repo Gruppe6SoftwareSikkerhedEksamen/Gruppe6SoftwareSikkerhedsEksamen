@@ -1,18 +1,20 @@
-﻿using WebGoatCore.Models;
-using WebGoatCore.Data;
+﻿using System;
+using System.IO;
+using System.Linq;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using System;
-using System.IO;
-using WebGoatCore.ViewModels;
-using System.Linq;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
+using WebGoatCore.Data;
 using WebGoatCore.Exceptions;
+using WebGoatCore.Models;
+using WebGoatCore.ViewModels;
 
 namespace WebGoatCore.Controllers
 {
+    [Authorize]
     public class CheckoutController : Controller
     {
         private readonly UserManager<IdentityUser> _userManager;
