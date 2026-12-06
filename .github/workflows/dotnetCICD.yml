@@ -35,7 +35,7 @@ jobs:
           dotnet-version: ${{ env.DOTNET_VERSION }}
           dotnet-runtime: '8.0.x'
       - name: Kør MSTest
-        run: dotnet test WebGoat.NET.Tests/WebGoat.NET.Tests.csproj --configuration Release
+        run: dotnet test WebGoatMSUnitTests/WebGoat.NET.Tests.csproj --configuration Release
 
   nuget-scan:
     name: NuGet-scanning
