@@ -163,27 +163,34 @@ namespace WebGoatCore.Controllers
 
         public IActionResult Receipt(int? id)
         {
-            var orderId = HttpContext.Session.GetInt32("OrderId");
-            if (id != null)
+            var customer = GetCustomerOrAddError();
+
+            if (customer == null)
             {
-                orderId = id;
+                return Forbid();
             }
+
+            var orderId = id ?? HttpContext.Session.GetInt32("OrderId");
 
             if (orderId == null)
             {
-                ModelState.AddModelError(string.Empty, "No order specified. Please try again.");
-                return View();
+                return NotFound();
             }
 
             Order order;
+
             try
             {
                 order = _orderRepository.GetOrderById(orderId.Value);
             }
             catch (InvalidOperationException)
             {
-                ModelState.AddModelError(string.Empty, string.Format("Order {0} was not found.", orderId));
-                return View();
+                return NotFound();
+            }
+
+            if (order.CustomerId != customer.CustomerId)
+            {
+                return NotFound();
             }
 
             return View(order);
