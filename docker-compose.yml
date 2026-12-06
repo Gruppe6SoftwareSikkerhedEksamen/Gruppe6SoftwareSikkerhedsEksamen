@@ -1,0 +1,7 @@
+services:
+  webgoat:
+    build: .
+    image: webgoat.net:latest
+    container_name: webgoat
+    ports:
+      - "127.0.0.1:5000:8080"
