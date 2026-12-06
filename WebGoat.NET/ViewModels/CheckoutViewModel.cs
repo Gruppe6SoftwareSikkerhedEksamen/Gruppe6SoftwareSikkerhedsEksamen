@@ -9,27 +9,33 @@ namespace WebGoatCore.ViewModels
     {
         [Display(Name = "Name to ship to")]
         [Required(ErrorMessage = "Please enter the name")]
+        [StringLength(40)]
         public string ShipTarget { get; set; }
 
         [Display(Name = "Address")]
         [Required(ErrorMessage = "Please enter address")]
+        [StringLength(60)]
         public string Address { get; set; }
 
         [Display(Name = "City")]
         [Required(ErrorMessage = "Please enter city")]
+        [StringLength(15)]
         public string City { get; set; }
 
         [Display(Name = "Region/State")]
         [Required(ErrorMessage = "Please enter region/state")]
+        [StringLength(15)]
         public string Region { get; set; }
 
         [Display(Name = "Postal Code")]
         [DataType(DataType.PostalCode)]
         [Required(ErrorMessage = "Please enter postal code")]
+        [StringLength(10)]
         public string PostalCode { get; set; }
 
         [Display(Name = "Country")]
         [Required(ErrorMessage = "Please enter country")]
+        [StringLength(15)]
         public string Country { get; set; }
 
         [Display(Name = "Shipping method")]

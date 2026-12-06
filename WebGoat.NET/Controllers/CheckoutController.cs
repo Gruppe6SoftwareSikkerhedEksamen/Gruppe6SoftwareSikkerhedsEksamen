@@ -80,6 +80,11 @@ namespace WebGoatCore.Controllers
         [ValidateAntiForgeryToken]
         public IActionResult Checkout(CheckoutViewModel model)
         {
+            if (!ModelState.IsValid)
+            {
+                return BadRequest();
+            }
+
             model.Cart = HttpContext.Session.Get<Cart>("Cart")!;
 
             var customer = GetCustomerOrAddError();
