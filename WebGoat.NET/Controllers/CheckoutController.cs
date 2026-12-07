@@ -78,7 +78,7 @@ namespace WebGoatCore.Controllers
 
         [HttpPost]
         [RequestSizeLimit(8192)]
-        [RequestFormLimits(ValueLengthLimit = 1024, ValueCountLimit = 32)]
+        [RequestFormLimits(ValueLengthLimit = 1024, ValueCountLimit = 16)]
         [ValidateAntiForgeryToken]
         public IActionResult Checkout(CheckoutViewModel model)
         {
@@ -87,7 +87,21 @@ namespace WebGoatCore.Controllers
                 return BadRequest();
             }
 
-            model.Cart = HttpContext.Session.Get<Cart>("Cart")!;
+            if (!ShippingAddress.IsValid(model.Address))
+            {
+                return BadRequest();
+            }
+
+            var shippingAddress = new ShippingAddress(model.Address);
+
+            var cart = HttpContext.Session.Get<Cart>("Cart");
+
+            if (cart is null)
+            {
+                return BadRequest();
+            }
+
+            model.Cart = cart;
 
             var customer = GetCustomerOrAddError();
             if(customer == null)
@@ -135,7 +149,7 @@ namespace WebGoatCore.Controllers
             {
                 ShipVia = model.ShippingMethod,
                 ShipName = model.ShipTarget,
-                ShipAddress = model.Address,
+                ShipAddress = shippingAddress.Value,
                 ShipCity = model.City,
                 ShipRegion = model.Region,
                 ShipPostalCode = model.PostalCode,
