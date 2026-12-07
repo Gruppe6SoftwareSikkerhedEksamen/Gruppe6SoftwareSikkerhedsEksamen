@@ -94,7 +94,14 @@ namespace WebGoatCore.Controllers
 
             var shippingAddress = new ShippingAddress(model.Address);
 
-            model.Cart = HttpContext.Session.Get<Cart>("Cart")!;
+            var cart = HttpContext.Session.Get<Cart>("Cart");
+
+            if (cart is null)
+            {
+                return BadRequest();
+            }
+
+            model.Cart = cart;
 
             var customer = GetCustomerOrAddError();
             if(customer == null)
