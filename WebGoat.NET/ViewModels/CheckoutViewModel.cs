@@ -14,7 +14,7 @@ namespace WebGoatCore.ViewModels
 
         [Display(Name = "Address")]
         [Required(ErrorMessage = "Please enter address")]
-        [StringLength(60)]
+        [StringLength(ShippingAddress.MaxLength)]
         public string Address { get; set; }
 
         [Display(Name = "City")]

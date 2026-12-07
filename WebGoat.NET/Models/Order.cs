@@ -17,7 +17,19 @@ namespace WebGoatCore.Models
         public int ShipVia { get; set; }
         public decimal Freight { get; set; }
         public string? ShipName { get; set; }
-        public string? ShipAddress { get; set; }
+
+        // laver om her
+        private string _shipAddress;
+        public string ShipAddress
+        {
+            get => _shipAddress;
+
+            set
+            {
+                _shipAddress = new ShippingAddress(value).Value;
+            }
+        }
+
         public string? ShipCity { get; set; }
         public string? ShipRegion { get; set; }
         public string? ShipPostalCode { get; set; }
