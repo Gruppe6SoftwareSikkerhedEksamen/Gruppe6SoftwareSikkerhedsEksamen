@@ -87,6 +87,8 @@ namespace WebGoatCore.Controllers
                 return BadRequest();
             }
 
+            var shippingAddress = new ShippingAddress(model.Address);
+
             model.Cart = HttpContext.Session.Get<Cart>("Cart")!;
 
             var customer = GetCustomerOrAddError();
@@ -135,7 +137,7 @@ namespace WebGoatCore.Controllers
             {
                 ShipVia = model.ShippingMethod,
                 ShipName = model.ShipTarget,
-                ShipAddress = model.Address,
+                ShipAddress = shippingAddress.Value,
                 ShipCity = model.City,
                 ShipRegion = model.Region,
                 ShipPostalCode = model.PostalCode,
