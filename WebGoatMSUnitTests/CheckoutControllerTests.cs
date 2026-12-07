@@ -79,7 +79,7 @@ public sealed class CheckoutControllerTests
 
         Assert.IsNotNull(limits);
         Assert.AreEqual(1024, limits.ValueLengthLimit);
-        Assert.AreEqual(32, limits.ValueCountLimit);
+        Assert.AreEqual(16, limits.ValueCountLimit);
     }
 
     private static MethodInfo GetCheckoutPost() => typeof(CheckoutController).GetMethod(

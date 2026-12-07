@@ -87,6 +87,11 @@ namespace WebGoatCore.Controllers
                 return BadRequest();
             }
 
+            if (!ShippingAddress.IsValid(model.Address))
+            {
+                return BadRequest();
+            }
+
             var shippingAddress = new ShippingAddress(model.Address);
 
             model.Cart = HttpContext.Session.Get<Cart>("Cart")!;
